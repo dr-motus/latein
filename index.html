@@ -189,7 +189,7 @@
     roundCards:[],
     errors:new Map(),
     combo:0,
-    stats:{round:0,roundCorrect:0,roundStart:0,blitzCorrect:0,blitzStart:0,blitzActive:false},
+    stats:{round:0,roundCorrect:0,roundStart:0,blitzCorrect:0,blitzStart:0,blitzActive:false,blitzEnded:false},
     makeCards(){
       const cards=[];
       for(const [family,obj] of Object.entries(DATA.conjugations)){
@@ -242,7 +242,8 @@
       this.mode=mode; this.queue=[]; this.roundCards=[]; this.combo=0;
       this.stats.roundCorrect=0; this.stats.roundStart=Date.now(); this.stats.blitzStart=Date.now(); this.stats.blitzCorrect=0;
       this.stats.blitzActive=!!blitz;
-      if(blitz){ this.nextTask(true); return; }
+      this.stats.blitzEnded=false;
+      if(blitz){ clearInterval(UI.blitzClock); this.nextTask(true); UI.startBlitzClock(); return; }
       const pool=this.eligibleCards();
       const due=pool.sort((a,b)=>a.progress.box-b.progress.box||a.progress.lastSeen-b.progress.lastSeen).slice(0, Math.ceil(pool.length*.7));
       for(let i=0;i<CONFIG.roundLength;i++){
@@ -255,6 +256,7 @@
     },
     nextTask(blitz=false){
       if(blitz){
+        if(!this.stats.blitzActive)return;
         const remain=CONFIG.blitzSeconds-Math.floor((Date.now()-this.stats.blitzStart)/1000);
         if(remain<=0){UI.blitzSummary();return;}
         const pool=this.eligibleCards(); UI.renderTask({blitz:true,remain,card:pool[Math.floor(Math.random()*pool.length)]});
@@ -487,9 +489,8 @@
       HELP.tipUsed=false;HELP.tipLevel=0;
       if(opts.blitz){
         const remain=opts.remain, card=opts.card;
-        main.innerHTML=`<section class="panel"><div class="taskbar"><span>⚡ Blitz <button class="mode-info" data-info="blitz">i</button></span><span>${remain}s · ${ENGINE.stats.blitzCorrect} richtig</span></div>${this.taskHtml(card||this.randomCard(),'translate')}<div class="tip-controls"><button id="tipButton">Tipp 1</button></div><div id="tipArea"></div></section>`;
+        main.innerHTML=`<section class="panel"><div class="taskbar"><span>⚡ Blitz <button class="mode-info" data-info="blitz">i</button></span><span><strong id="blitzClock">${remain}s</strong> · ${ENGINE.stats.blitzCorrect} richtig</span></div>${this.taskHtml(card||this.randomCard(),'translate')}<div class="tip-controls"><button id="tipButton">Tipp 1</button></div><div id="tipArea"></div></section>`;
         if(!card)return;
-        clearTimeout(this.blitzTimer); this.blitzTimer=setTimeout(()=>ENGINE.nextTask(true),250);
         this.startTime=Date.now();
         return;
       }
@@ -663,9 +664,21 @@
       document.getElementById('homeAgain').onclick=()=>this.home();
     },
     blitzSummary(){
-      clearTimeout(this.blitzTimer);
+      if(ENGINE.stats.blitzEnded)return;
+      ENGINE.stats.blitzEnded=true;
       ENGINE.stats.blitzActive=false;
+      clearInterval(this.blitzClock);
       document.getElementById('main').innerHTML=`<section class="panel"><h2>Blitz-Auswertung ⚡</h2><p><strong>${ENGINE.stats.blitzCorrect}</strong> richtige Antworten in ${CONFIG.blitzSeconds} Sekunden.</p><button class="primary" onclick="UI.home()">Zum Start</button></section>`;
+    },
+    startBlitzClock(){
+      clearInterval(this.blitzClock);
+      this.blitzClock=setInterval(()=>{
+        if(!ENGINE.stats.blitzActive)return;
+        const remain=Math.max(0,CONFIG.blitzSeconds-Math.floor((Date.now()-ENGINE.stats.blitzStart)/1000));
+        const display=document.getElementById('blitzClock');
+        if(display)display.textContent=`${remain}s`;
+        if(remain===0)this.blitzSummary();
+      },1000);
     }
   };
 
@@ -688,7 +701,7 @@
     const usedHint=HELP.tipUsed;
     ENGINE.answer(card,correct,elapsed,usedHint);
     UI.feedback(correct,card,feedbackExtra);
-    if(correct){UI.confetti();setTimeout(()=>ENGINE.mode==='blitz'?ENGINE.nextTask(true):ENGINE.nextTask(),850);}else setTimeout(()=>ENGINE.mode==='blitz'?ENGINE.nextTask(true):ENGINE.nextTask(),2600);
+    if(correct){UI.confetti();setTimeout(()=>ENGINE.stats.blitzActive?ENGINE.nextTask(true):ENGINE.nextTask(),850);}else setTimeout(()=>ENGINE.stats.blitzActive?ENGINE.nextTask(true):ENGINE.nextTask(),2600);
   }
 
   document.addEventListener('click',ev=>{
