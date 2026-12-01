@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Latein-Arena</title>
+  <style>
+    :root {
+      --ink:#263238; --paper:#f8f6ef; --card:#fff; --gold:#d6a64f;
+      --red:#c84b55; --green:#4e9b70; --blue:#5a83ad; --purple:#8b72a8;
+      --stem:#3973a5; --bridge:#b67929; --ending:#7b4e9b; --shadow:0 8px 24px rgba(55,48,35,.10);
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; min-height:100vh; }
+    button,input { font:inherit; }
+    button { cursor:pointer; touch-action:manipulation; }
+    .app { max-width:780px; margin:auto; min-height:100vh; padding:12px 12px calc(92px + env(safe-area-inset-bottom)); }
+    header { display:flex; align-items:center; gap:10px; min-height:64px; }
+    .logo { border:0; background:transparent; font-size:25px; font-weight:900; color:#7a5828; text-align:left; padding:8px 4px; }
+    .level { margin-left:auto; text-align:right; font-weight:800; }
+    .xpbar { width:120px; height:8px; border-radius:99px; background:#e5dfcf; overflow:hidden; margin-top:5px; }
+    .xpbar div { height:100%; background:var(--gold); width:0; transition:width .25s; }
+    .panel { background:var(--card); border-radius:22px; box-shadow:var(--shadow); padding:18px; }
+    h1,h2,h3 { margin:.2em 0 .5em; }
+    h1 { font-size:30px; } h2 { font-size:24px; } h3 { font-size:20px; }
+    .subtitle { color:#667; font-size:17px; }
+    .home-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .mode { min-height:96px; border:1px solid #e7dfcc; background:#fffdf8; border-radius:17px; padding:12px; text-align:left; font-weight:800; font-size:17px; }
+    .mode span { display:block; color:#77705e; font-size:14px; font-weight:500; margin-top:5px; }
+    .mode:hover,.mode:focus-visible { border-color:var(--gold); outline:3px solid #ead49d66; }
+    .statrow { display:flex; gap:8px; margin:12px 0; }
+    .stat { flex:1; background:#f4f1e7; border-radius:14px; padding:10px; text-align:center; font-weight:800; }
+    .stat small { display:block; color:#77705e; font-size:12px; margin-top:2px; }
+    .station { display:grid; grid-template-columns:34px 1fr 44px; align-items:center; gap:8px; margin:9px 0; }
+    .station-name { font-weight:800; } .station-track { height:10px; background:#e8e3d6; border-radius:99px; overflow:hidden; }
+    .station-track i { display:block; height:100%; background:var(--green); width:0; }
+    .station-pct { text-align:right; font-weight:800; color:#77705e; }
+    .taskbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; color:#77705e; font-weight:800; }
+    .task-title { font-size:18px; margin:8px 0 14px; }
+    .prompt { font-family:Georgia,"Times New Roman",serif; font-size:30px; font-weight:700; text-align:center; margin:14px 0 18px; }
+    .tiles { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; min-height:58px; }
+    .tile,.answer { border:2px solid #ddd5c2; background:#fff; border-radius:14px; min-height:52px; padding:10px 14px; font-family:Georgia,"Times New Roman",serif; font-size:21px; }
+    .tile.stem { color:var(--stem); } .tile.bridge { color:var(--bridge); } .tile.ending { color:var(--ending); }
+    .tile.selected { border-color:var(--gold); background:#fff8e6; }
+    .built { min-height:68px; display:flex; justify-content:center; align-items:center; gap:3px; font-family:Georgia,"Times New Roman",serif; font-size:29px; }
+    .stem-part { color:var(--stem); } .bridge-part { color:var(--bridge); } .ending-part { color:var(--ending); }
+    .choices { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+    .choices.one { grid-template-columns:1fr; }
+    .answer { width:100%; font-family:inherit; }
+    .answer.correct { background:#e6f3e9; border-color:var(--green); }
+    .answer.wrong { background:#f6e5e7; border-color:var(--red); }
+    .answer.selected { border-color:var(--blue); background:#edf3fa; }
+    input[type=text] { width:100%; min-height:58px; border:2px solid #ddd5c2; border-radius:14px; padding:12px 15px; font-size:22px; font-family:Georgia,"Times New Roman",serif; }
+    .primary { width:100%; min-height:58px; border:0; border-radius:16px; background:#6f8f62; color:white; font-weight:900; font-size:19px; margin-top:12px; }
+    .secondary { border:0; border-radius:13px; background:#eee9dc; color:#5d594d; min-height:48px; padding:8px 12px; font-weight:800; }
+    .feedback { margin-top:12px; border-radius:16px; padding:14px; background:#edf5ee; border-left:6px solid var(--green); }
+    .feedback.error { background:#fff1f1; border-left-color:var(--red); }
+    .feedback h3 { margin:0 0 6px; } .feedback p { margin:5px 0; }
+    .rule { color:#665b48; font-size:16px; }
+    .bottom-nav { position:fixed; z-index:5; left:0; right:0; bottom:0; display:flex; justify-content:center; background:rgba(255,253,248,.96); border-top:1px solid #e8e1cf; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); }
+    .nav-inner { max-width:780px; width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+    .nav { min-height:52px; border:0; border-radius:13px; background:transparent; font-weight:800; color:#756b55; }
+    .nav.active { background:#ece4ce; color:#5d4a28; }
+    .confetti { position:fixed; width:9px; height:9px; z-index:20; pointer-events:none; animation:fall .9s ease-out forwards; }
+    @keyframes fall { to { transform:translate(var(--dx),180px) rotate(540deg); opacity:0; } }
+    .modal { position:fixed; inset:0; z-index:30; background:rgba(38,50,56,.45); display:flex; align-items:flex-end; justify-content:center; padding:12px; }
+    .modal.hidden { display:none; } .modal-card { max-width:780px; width:100%; max-height:88vh; overflow:auto; background:#fff; border-radius:22px 22px 12px 12px; padding:18px; }
+    table { width:100%; border-collapse:collapse; font-size:16px; } th,td { border-bottom:1px solid #eee7d7; padding:8px 5px; text-align:left; } td mark { background:#fff1ba; }
+    .puzzle-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    .puzzle-grid label { display:flex; flex-direction:column; gap:4px; font-weight:700; }
+    .puzzle-grid input { min-height:48px; font-size:18px; }
+    .hidden { display:none !important; }
+    .champion { text-align:center; padding:24px 8px; }
+    .laurel { font-size:52px; }
+    .help-fab { position:fixed; z-index:15; top:12px; right:12px; width:48px; height:48px; border:2px solid #dccfa9; border-radius:50%; background:#fffdf8; color:#675936; font-size:24px; font-weight:900; box-shadow:var(--shadow); }
+    .overlay { position:fixed; inset:0; z-index:40; background:rgba(38,50,56,.48); display:flex; align-items:center; justify-content:center; padding:12px; }
+    .overlay.hidden { display:none; }
+    .overlay-card { width:min(680px,100%); max-height:88vh; overflow:auto; background:#fff; border-radius:22px; padding:18px; box-shadow:var(--shadow); }
+    .overlay-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .close { width:46px; height:46px; border:0; border-radius:50%; background:#eee9dc; font-size:21px; font-weight:900; }
+    .tour-dots { display:flex; gap:7px; justify-content:center; margin:14px 0; }
+    .tour-dots i { width:8px; height:8px; border-radius:50%; background:#ddd5c2; }
+    .tour-dots i.active { background:var(--gold); width:22px; border-radius:8px; }
+    .overlay-actions { display:flex; gap:8px; margin-top:14px; }
+    .overlay-actions button { flex:1; }
+    .help-tabs { display:flex; gap:6px; overflow-x:auto; margin:10px 0 14px; padding-bottom:4px; }
+    .help-tab { border:0; border-radius:12px; background:#eee9dc; min-height:44px; padding:8px 10px; white-space:nowrap; font-weight:800; color:#625c4d; }
+    .help-tab.active { background:#dce8d7; color:#416348; }
+    .help-content { line-height:1.45; }
+    .term { border:0; border-bottom:2px dotted #9a7b43; background:transparent; color:#536d8d; font-weight:800; padding:0 2px; }
+    .term-pop { position:fixed; z-index:60; max-width:min(330px,calc(100vw - 24px)); background:#263238; color:#fff; border-radius:14px; padding:12px; box-shadow:var(--shadow); }
+    .term-pop.hidden { display:none; }
+    .tip-box { background:#eef4fa; border-left:6px solid var(--blue); border-radius:14px; padding:12px; margin-top:10px; }
+    .tip-controls { display:flex; gap:8px; margin-top:10px; }
+    .tip-controls button { flex:1; min-height:46px; border:1px solid #d6cda9; border-radius:12px; background:#fffdf8; font-weight:800; }
+    .mode-info { width:44px; height:44px; border:0; border-radius:50%; background:#eee9dc; font-weight:900; margin-left:6px; }
+    .table-scroll { overflow-x:auto; }
+    .mini-table { font-size:14px; min-width:520px; }
+    .mini-table td,.mini-table th { white-space:nowrap; }
+    .locked-note { background:#fff4d7; border-radius:12px; padding:10px 12px; margin-top:8px; color:#655a42; }
+    .next-note { background:#edf5ee; border-radius:12px; padding:10px 12px; margin:10px 0 4px; color:#4a6652; }
+    .intro-example { background:#f4f1e7; border-radius:14px; padding:12px; margin:10px 0; }
+    @media (min-width:600px) { .app { padding-top:18px; } .home-grid { grid-template-columns:repeat(3,1fr); } }
+  </style>
+</head>
+<body>
+  <button class="help-fab" id="helpButton" aria-label="Hilfe öffnen">?</button>
+  <div class="app">
+    <header>
+      <button class="logo" id="logo" title="Lange drücken für Eltern-Ansicht">🏛️ Latein-Arena</button>
+      <div class="level"><div id="rank">Sklavin</div><div class="xpbar"><div id="xpbar"></div></div></div>
+    </header>
+    <main id="main"></main>
+  </div>
+  <nav class="bottom-nav"><div class="nav-inner">
+    <button class="nav active" data-view="home">Start</button>
+    <button class="nav" data-view="stations">Weg</button>
+    <button class="nav" data-view="badges">Abzeichen</button>
+    <button class="nav" data-view="parents">Eltern</button>
+  </div></nav>
+  <div class="modal hidden" id="parentModal"><div class="modal-card" id="parentContent"></div></div>
+  <div class="overlay hidden" id="tourOverlay" role="dialog" aria-modal="true"></div>
+  <div class="overlay hidden" id="helpOverlay" role="dialog" aria-modal="true"></div>
+  <div class="overlay hidden" id="introOverlay" role="dialog" aria-modal="true"></div>
+  <div class="term-pop hidden" id="termPop"></div>
+
+  <script>
+  'use strict';
+
+  const CONFIG = {
+    masterySeconds: 5,
+    roundLength: 12,
+    unlockThreshold: 0.80,
+    blitzSeconds: 60,
+    ranks: ['Sklavin','Bürgerin','Legionärin','Zenturio','Senatorin','Kaiserin']
+  };
+
+  const DATA = {
+    conjugations: {
+      'a-Konj.': { meaning:'arbeiten', infinitive:'laborare', rows:{'1. Sg. ich':['laboro','labor','o'],'2. Sg. du':['laboras','labora','s'],'3. Sg. er/sie/es':['laborat','labora','t'],'1. Pl. wir':['laboramus','labora','mus'],'2. Pl. ihr':['laboratis','labora','tis'],'3. Pl. sie':['laborant','labora','nt'],'Imperativ Sg.':['labora!','labora','!'],'Imperativ Pl.':['laborate!','labora','te!']} },
+      'e-Konj.': { meaning:'mahnen/ermahnen', infinitive:'monere', rows:{'1. Sg. ich':['moneo','mone','o'],'2. Sg. du':['mones','mone','s'],'3. Sg. er/sie/es':['monet','mone','t'],'1. Pl. wir':['monemus','mone','mus'],'2. Pl. ihr':['monetis','mone','tis'],'3. Pl. sie':['monent','mone','nt'],'Imperativ Sg.':['mone!','mone','!'],'Imperativ Pl.':['monete!','mone','te!']} },
+      'i-Konj.': { meaning:'hören', infinitive:'audire', rows:{'1. Sg. ich':['audio','audi','o'],'2. Sg. du':['audis','audi','s'],'3. Sg. er/sie/es':['audit','audi','t'],'1. Pl. wir':['audimus','audi','mus'],'2. Pl. ihr':['auditis','audi','tis'],'3. Pl. sie':['audiunt','audi','u','nt'],'Imperativ Sg.':['audi!','audi','!'],'Imperativ Pl.':['audite!','audi','te!']} },
+      'konsonant. Konj.': { meaning:'schreiben', infinitive:'scribere', rows:{'1. Sg. ich':['scribo','scrib','o'],'2. Sg. du':['scribis','scrib','i','s'],'3. Sg. er/sie/es':['scribit','scrib','i','t'],'1. Pl. wir':['scribimus','scrib','i','mus'],'2. Pl. ihr':['scribitis','scrib','i','tis'],'3. Pl. sie':['scribunt','scrib','u','nt'],'Imperativ Sg.':['scribe!','scrib','e','!'],'Imperativ Pl.':['scribite!','scrib','i','te!']} },
+      'esse': { meaning:'sein', infinitive:'esse', rows:{'1. Sg. ich':['sum','sum'],'2. Sg. du':['es','es'],'3. Sg. er/sie/es':['est','est'],'1. Pl. wir':['sumus','sumus'],'2. Pl. ihr':['estis','estis'],'3. Pl. sie':['sunt','sunt'],'Imperativ Sg.':['es!','es','!'],'Imperativ Pl.':['este!','este','!']} }
+    },
+    declensions: {
+      'o-Dekl. murus': {meaning:'Mauer',word:'murus',rows:{'Nom. Sg.':'murus','Gen. Sg.':'muri','Dat. Sg.':'muro','Akk. Sg.':'murum','Abl. Sg.':'muro','Nom. Pl.':'muri','Gen. Pl.':'murorum','Dat. Pl.':'muris','Akk. Pl.':'muros','Abl. Pl.':'muris'}},
+      'o-Dekl. puer': {meaning:'Junge',word:'puer',rows:{'Nom. Sg.':'puer','Gen. Sg.':'pueri','Dat. Sg.':'puero','Akk. Sg.':'puerum','Abl. Sg.':'(cum) puero','Nom. Pl.':'pueri','Gen. Pl.':'puerorum','Dat. Pl.':'pueris','Akk. Pl.':'pueros','Abl. Pl.':'(cum) pueris'}},
+      'o-Dekl. templum': {meaning:'Tempel',word:'templum',rows:{'Nom. Sg.':'templum','Gen. Sg.':'templi','Dat. Sg.':'templo','Akk. Sg.':'templum','Abl. Sg.':'templo','Nom. Pl.':'templa','Gen. Pl.':'templorum','Dat. Pl.':'templis','Akk. Pl.':'templa','Abl. Pl.':'templis'}},
+      'a-Dekl. cena': {meaning:'Essen/Mahlzeit',word:'cena',rows:{'Nom. Sg.':'cena','Gen. Sg.':'cenae','Dat. Sg.':'cenae','Akk. Sg.':'cenam','Abl. Sg.':'cena','Nom. Pl.':'cenae','Gen. Pl.':'cenarum','Dat. Pl.':'cenis','Akk. Pl.':'cenas','Abl. Pl.':'cenis'}},
+      '3. Dekl. timor': {meaning:'Angst/Furcht',word:'timor',rows:{'Nom. Sg.':'timor','Gen. Sg.':'timoris','Dat. Sg.':'timori','Akk. Sg.':'timorem','Abl. Sg.':'timore','Nom. Pl.':'timores','Gen. Pl.':'timorum','Dat. Pl.':'timoribus','Akk. Pl.':'timores','Abl. Pl.':'timoribus'}},
+      '3. Dekl. libertas': {meaning:'Freiheit',word:'libertas',rows:{'Nom. Sg.':'libertas','Gen. Sg.':'libertatis','Dat. Sg.':'libertati','Akk. Sg.':'libertatem','Abl. Sg.':'libertate','Nom. Pl.':'libertates','Gen. Pl.':'libertatum','Dat. Pl.':'libertatibus','Akk. Pl.':'libertates','Abl. Pl.':'libertatibus'}},
+      '3. Dekl. vox': {meaning:'Stimme',word:'vox',rows:{'Nom. Sg.':'vox','Gen. Sg.':'vocis','Dat. Sg.':'voci','Akk. Sg.':'vocem','Abl. Sg.':'voce','Nom. Pl.':'voces','Gen. Pl.':'vocum','Dat. Pl.':'vocibus','Akk. Pl.':'voces','Abl. Pl.':'vocibus'}}
+    },
+    cases:{'Nom. Sg.':'Nominativ – wer oder was?','Gen. Sg.':'Genitiv – wessen?','Dat. Sg.':'Dativ – wem? für wen? wozu?','Akk. Sg.':'Akkusativ – wen oder was?','Abl. Sg.':'Ablativ – womit? wodurch? wann? (bei Zeitangaben)','Nom. Pl.':'Nominativ – wer oder was?','Gen. Pl.':'Genitiv – wessen?','Dat. Pl.':'Dativ – wem? für wen? wozu?','Akk. Pl.':'Akkusativ – wen oder was?','Abl. Pl.':'Ablativ – womit? wodurch? wann? (bei Zeitangaben)'}
+  };
+
+  const RULES = {
+    a:'a-Konj.: In der 1. Person verschmelzen Stammvokal a und PE o zu langem o (labor-o).',
+    i:'i-Konj.: In der 3. Pers. Pl. schleicht sich ein u ein (audi-u-nt).',
+    cons:'Konsonant. Konj.: Ab der 2. Person kommt zwischen Stamm und PE ein kurzes i (scrib-i-s), in der 3. Pers. Pl. ein u (scrib-u-nt). Imperativ: scrib-e / scrib-i-te.',
+    esse:'esse ist unregelmäßig – auswendig lernen.'
+  };
+
+  const HELP_STORAGE='lateinArenaHelpV1';
+  function shuffle(array){
+    for(let i=array.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [array[i],array[j]]=[array[j],array[i]];
+    }
+    return array;
+  }
+  const HELP = {
+    data:{tourSeen:false,modeSeen:{}},
+    load(){
+      try{const s=JSON.parse(localStorage.getItem(HELP_STORAGE));if(s&&typeof s==='object')this.data={tourSeen:!!s.tourSeen,modeSeen:s.modeSeen||{}};}catch(e){}
+    },
+    save(){
+      try{localStorage.setItem(HELP_STORAGE,JSON.stringify(this.data));}catch(e){}
+    },
+    tipUsed:false,
+    tipLevel:0
+  };
+
+  const ENGINE = {
+    cards:new Map(),
+    mode:null,
+    queue:[],
+    roundCards:[],
+    errors:new Map(),
+    combo:0,
+    stats:{round:0,roundCorrect:0,roundStart:0,blitzCorrect:0,blitzStart:0,blitzActive:false},
+    makeCards(){
+      const cards=[];
+      for(const [family,obj] of Object.entries(DATA.conjugations)){
+        for(const [person,row] of Object.entries(obj.rows)){
+          cards.push({key:`conj|${family}|${person}`,word:obj.infinitive,form:row[0],person,family,type:'conjugation',meaning:obj.meaning,parts:row.slice(1)});
+        }
+      }
+      for(const [family,obj] of Object.entries(DATA.declensions)){
+        for(const [casus,form] of Object.entries(obj.rows)){
+          cards.push({key:`decl|${family}|${casus}`,word:obj.word,form,casus,family,type:'declension',meaning:obj.meaning});
+        }
+      }
+      for(const c of cards){
+        c.progress=GAME.storage.cards[c.key]||{box:1,streak:0,errors:0,lastAnswer:0,mastered:false,lastSeen:0};
+        this.cards.set(c.key,c);
+      }
+    },
+    unlockCount(){
+      const mastered=[...this.cards.values()].filter(c=>c.progress.mastered).length;
+      // Most cards are unlocked through cumulative stations; this is enforced by station eligibility.
+      return mastered;
+    },
+    stationUnlocked(station){
+      if(station==='a-Deklination' || station==='a-Konjugation') return true;
+      const previous={ 'o-Deklination':['a-Deklination','a-Konjugation'], 'e-Konjugation':['a-Deklination','a-Konjugation'], 'i-/konsonant. Konjugation':['o-Deklination','e-Konjugation'], 'esse':['i-/konsonant. Konjugation'], '3. Deklination':['i-/konsonant. Konjugation','esse']};
+      const deps=previous[station];
+      if(!deps) return true;
+      return deps.every(dep=>{
+        const cards=[...this.cards.values()].filter(c=>ENGINE.cardInStation(c,dep));
+        return cards.length && cards.filter(c=>c.progress.box>=3).length/cards.length>=CONFIG.unlockThreshold;
+      });
+    },
+    cardInStation(c,s){
+      if(s==='a-Deklination') return c.family==='a-Dekl. cena';
+      if(s==='a-Konjugation') return c.family==='a-Konj.';
+      if(s==='o-Deklination') return c.family&&c.family.startsWith('o-Dekl.');
+      if(s==='e-Konjugation') return c.family==='e-Konj.';
+      if(s==='i-/konsonant. Konjugation') return c.family==='i-Konj.'||c.family==='konsonant. Konj.';
+      if(s==='esse') return c.family==='esse';
+      if(s==='3. Deklination') return c.family&&c.family.startsWith('3. Dekl.');
+      return false;
+    },
+    eligibleCards(){
+      return [...this.cards.values()].filter(c=>{
+        const station=c.type==='declension'?(c.family.startsWith('a-Dekl.')?'a-Deklination':c.family.startsWith('o-Dekl.')?'o-Deklination':'3. Deklination'):({ 'a-Konj.':'a-Konjugation','e-Konj.':'e-Konjugation','i-Konj.':'i-/konsonant. Konjugation','konsonant. Konj.':'i-/konsonant. Konjugation','esse':'esse'})[c.family];
+        return this.stationUnlocked(station);
+      });
+    },
+    start(mode,blitz=false){
+      this.mode=mode; this.queue=[]; this.roundCards=[]; this.combo=0;
+      this.stats.roundCorrect=0; this.stats.roundStart=Date.now(); this.stats.blitzStart=Date.now(); this.stats.blitzCorrect=0;
+      this.stats.blitzActive=!!blitz;
+      if(blitz){ this.nextTask(true); return; }
+      const pool=this.eligibleCards();
+      const due=pool.sort((a,b)=>a.progress.box-b.progress.box||a.progress.lastSeen-b.progress.lastSeen).slice(0, Math.ceil(pool.length*.7));
+      for(let i=0;i<CONFIG.roundLength;i++){
+        let c=due.length?due[i%due.length]:pool[i%pool.length];
+        if(!c) c=[...this.cards.values()][i%this.cards.size];
+        this.roundCards.push(c);
+      }
+      this.queue=[...this.roundCards];
+      this.nextTask();
+    },
+    nextTask(blitz=false){
+      if(blitz){
+        const remain=CONFIG.blitzSeconds-Math.floor((Date.now()-this.stats.blitzStart)/1000);
+        if(remain<=0){UI.blitzSummary();return;}
+        const pool=this.eligibleCards(); UI.renderTask({blitz:true,remain,card:pool[Math.floor(Math.random()*pool.length)]});
+        return;
+      }
+      if(!this.queue.length){UI.summary();return;}
+      const c=this.queue.shift(); UI.renderTask({card:c,index:CONFIG.roundLength-this.queue.length,total:CONFIG.roundLength});
+    },
+    scheduleRetry(card){
+      const pos=Math.min(2+Math.floor(Math.random()*3),this.queue.length);
+      this.queue.splice(pos,0,card);
+    },
+    answer(card,correct,elapsed,usedHint=false){
+      card.progress.lastAnswer=elapsed;
+      if(correct){
+        this.combo++;
+        if(usedHint){
+          card.progress.streak=0;
+          card.progress.box=Math.max(card.progress.box,1);
+        }else{
+          card.progress.streak++; card.progress.box=Math.min(5,card.progress.box+1); card.progress.lastSeen=Date.now();
+          if(card.progress.streak>=3 && elapsed<CONFIG.masterySeconds*1000) card.progress.mastered=true;
+        }
+        this.stats.roundCorrect++;
+        if(this.stats.blitzActive)this.stats.blitzCorrect++;
+        GAME.award(card,elapsed,usedHint);
+      }else{
+        this.combo=0; card.progress.streak=0; card.progress.box=1; card.progress.errors++; card.progress.mastered=false;
+        this.errors.set(card.key,(this.errors.get(card.key)||0)+1);
+        this.scheduleRetry(card);
+      }
+      GAME.save();
+    },
+    ambiguityMap(){
+      const byForm=new Map();
+      for(const c of this.cards.values()){
+        const key=c.form.replace(/\(.*?\)/g,'').replace(/[!.\s]/g,'').trim();
+        if(!byForm.has(key)) byForm.set(key,[]);
+        byForm.get(key).push(c);
+      }
+      return byForm;
+    }
+  };
+
+  const STORAGE_KEY='lateinArenaSaveV1';
+  const GAME = {
+    storage:{xp:0,rounds:0,perfectRounds:0,totalSeconds:0,streakDays:0,lastDay:'',cards:{},badges:[],mistakes:{}},
+    load(){
+      try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)); if(s&&typeof s==='object')this.storage={...this.storage,...s,cards:s.cards||{}};}catch(e){}
+      const today=new Date().toISOString().slice(0,10);
+      if(this.storage.lastDay!==today){
+        const y=new Date(Date.now()-86400000).toISOString().slice(0,10);
+        if(this.storage.lastDay===y) this.storage.streakDays++; else this.storage.streakDays=1;
+        this.storage.lastDay=today; this.save();
+      }
+    },
+    save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(this.storage));}catch(e){}},
+    award(card,ms,usedHint=false){
+      const speed=ms<3000?2:ms<5000?1:0;
+      const comboBonus=this.combo>=5?2:1;
+      const xp=Math.max(1,Math.floor((10+speed*5)*comboBonus*(usedHint?0.5:1)));
+      this.storage.xp+=xp;
+      this.checkBadges(card);
+    },
+    level(){const xp=this.storage.xp;let level=1;while(level<20&&xp>=level*300)level++;return level;},
+    rank(){const level=this.level();const i=Math.min(CONFIG.ranks.length-1,Math.floor((level-1)/4));return CONFIG.ranks[i];},
+    checkBadges(card){
+      const add=(name)=>{if(!this.storage.badges.includes(name))this.storage.badges.push(name);};
+      if(this.storage.rounds===0&&ENGINE.stats.roundCorrect>=CONFIG.roundLength)add('Erste fehlerfreie Runde');
+      if(card.family==='esse'&&card.progress.mastered)add('esse-Expertin');
+      if(card.progress.lastAnswer<3000)add('Blitz unter 3 Sek.');
+      const abl=[...ENGINE.cards.values()].filter(c=>c.casus&&c.casus.startsWith('Abl.'));
+      if(abl.every(c=>c.progress.mastered))add('Alle Ablative');
+      if(this.storage.streakDays>=5)add('5 Tage in Folge geübt');
+    },
+    finishRound(){
+      this.storage.rounds++;
+      this.storage.totalSeconds+=Math.round((Date.now()-ENGINE.stats.roundStart)/1000);
+      if(ENGINE.stats.roundCorrect===CONFIG.roundLength)this.storage.perfectRounds++;
+      this.checkBadges();
+      this.save();
+    }
+  };
+
+  const UI = {
+    startTime:0,
+    escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));},
+    normalize(s){return s.toLowerCase().replace(/\(cum\)/g,'').replace(/[()]/g,'').replace(/[\s.!]+/g,'').replace(/[ā]/g,'a').replace(/[ē]/g,'e').replace(/[ī]/g,'i').replace(/[ō]/g,'o').replace(/[ū]/g,'u');},
+    setHeader(){
+      document.getElementById('rank').textContent=GAME.rank();
+      const level=GAME.level(), min=(level-1)*300, pct=Math.min(100,(GAME.storage.xp-min)/(level*300-min)*100);
+      document.getElementById('xpbar').style.width=pct+'%';
+    },
+    nav(view){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view)); if(view==='home')this.home();if(view==='stations')this.stations();if(view==='badges')this.badges();if(view==='parents')this.parents();},
+    tourStep:0,
+    showTour(){
+      const steps=[
+        ['Was ist die Latein-Arena?','Hier übst du lateinische Formen, bis sie sicher sitzen – mit kleinen, freundlichen Runden.'],
+        ['Wie läuft eine Runde ab?','Eine Runde hat 10–15 Aufgaben und dauert ungefähr 3–5 Minuten. Bei Fehlern kommt die Form nach 2–4 Aufgaben noch einmal.'],
+        ['Wann ist eine Form gemeistert?','Erst nach 3 richtigen Antworten hintereinander – und jede Antwort muss unter '+CONFIG.masterySeconds+' Sekunden sein. Tipps zählen dabei nicht als schnelle Antwort.'],
+        ['XP, Ränge, Serie und „Weg nach Rom“','XP bringen Punkte, schnelle Antworten und Serien geben Bonus. Ränge steigen von Sklavin bis Kaiserin. Jeden Tag üben hält deine Serie. Die Karte zeigt, welche Kapitel du schon geschafft hast.'],
+        ['Probier den Formen-Baukasten','Starte mit „Formen-Baukasten“. Du legst Stamm, Bindevokal und Endung zusammen und verstehst so den Aufbau besser.']
+      ];
+      const draw=()=>{
+        const [title,text]=steps[this.tourStep];
+        const overlay=document.getElementById('tourOverlay');
+        overlay.classList.remove('hidden');
+        overlay.innerHTML=`<div class="overlay-card"><div class="overlay-head"><h2>${title}</h2><button class="close" data-close="tour" aria-label="Schließen">×</button></div><p>${text}</p><div class="tour-dots">${steps.map((_,i)=>`<i class="${i===this.tourStep?'active':''}"></i>`).join('')}</div><div class="overlay-actions"><button class="secondary" data-tour="skip">Überspringen</button><button class="primary" data-tour="${this.tourStep===steps.length-1?'done':'next'}" style="margin-top:0">${this.tourStep===steps.length-1?'Los geht’s':'Weiter'}</button></div></div>`;
+      };
+      draw();
+    },
+    finishTour(){
+      HELP.data.tourSeen=true;HELP.save();
+      document.getElementById('tourOverlay').classList.add('hidden');
+    },
+    openHelp(tab='start'){
+      const overlay=document.getElementById('helpOverlay');
+      const tabs=[['start','So funktioniert’s'],['modes','Die Spielmodi'],['progress','Fortschritt'],['grammar','Grammatik-Spickzettel'],['parents','Für Eltern']];
+      overlay.classList.remove('hidden');
+      overlay.innerHTML=`<div class="overlay-card"><div class="overlay-head"><h2>Hilfe</h2><button class="close" data-close="help" aria-label="Schließen">×</button></div><div class="help-tabs">${tabs.map(t=>`<button class="help-tab ${t[0]===tab?'active':''}" data-help-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div class="help-content" id="helpContent"></div></div>`;
+      this.renderHelpTab(tab);
+    },
+    renderHelpTab(tab){
+      const el=document.getElementById('helpContent');if(!el)return;
+      if(tab==='start')el.innerHTML=`<h3>Eine Runde üben</h3><p>Wähle einen Modus. Du hast 10–15 Aufgaben, meist 3–5 Minuten. Tippe eine Antwort an oder schreibe sie ein.</p><p><button class="term" data-term="Enter">Enter</button> prüft eine Antwort. Mit <strong>1–4</strong> wählst du Antwortfelder. <strong>Esc</strong> oder <strong>X</strong> schließen Fenster.</p><p>Bei einem Fehler siehst du die richtige Form und eine kurze Regel.</p>`;
+      if(tab==='modes')el.innerHTML=`<h3>Die sieben Spielmodi</h3><ul><li><strong>Formen-Baukasten:</strong> Wähle aus vier Formen die passende. Beispiel: audire, 3. Pers. Pl. → audiunt.</li><li><strong>Bilden:</strong> Schreibe die gefragte Form. Beispiel: audire, 3. Pers. Pl. → audiunt.</li><li><strong>Bestimmen:</strong> Tippe alle Lösungen an. Beispiel: pueris → Dat. Pl. UND Abl. Pl.</li><li><strong>Übersetzen:</strong> Lies die lateinische Form und wähle ihre deutsche Bedeutung. Beispiel: auditis → ihr hört.</li><li><strong>Kasus-Detektiv:</strong> Ordne Fragen zu. Beispiel: womit? wodurch? → Ablativ.</li><li><strong>Tabellen-Puzzle:</strong> Fülle eine ganze Tabelle in einer Bossrunde.</li><li><strong>Blitzrunde:</strong> In 60 Sekunden möglichst viele richtige Antworten geben.</li></ul>`;
+      if(tab==='progress')el.innerHTML=`<h3>Boxen 1–5</h3><p>Box 1: neu oder eben falsch. Box 5: fast sicher gelernt. Richtige Antworten wandern nach oben, ein Fehler bringt die Karte sofort zurück in Box 1.</p><p>Darum kommt eine falsche Karte nach 2–4 neuen Aufgaben erneut. Neue Kapitel werden freigeschaltet, wenn etwa 80 % der bisherigen Karten mindestens Box 3 erreicht haben.</p>`;
+      if(tab==='grammar'){
+        el.innerHTML=`<h3>Konjugation – Präsens</h3><div class="table-scroll"><table class="mini-table"><tr><th>Person</th><th>a-Konj.</th><th>e-Konj.</th><th>i-Konj.</th><th>konsonant.</th><th>esse</th></tr>${[
+          ['1. Sg. ich','laboro','moneo','audio','scribo','sum'],['2. Sg. du','laboras','mones','audis','scribis','es'],['3. Sg. er/sie/es','laborat','monet','audit','scribit','est'],['1. Pl. wir','laboramus','monemus','audimus','scribimus','sumus'],['2. Pl. ihr','laboratis','monetis','auditis','scribitis','estis'],['3. Pl. sie','laborant','monent','audiunt','scribunt','sunt'],['Imperativ Sg.','labora!','mone!','audi!','scribe!','es!'],['Imperativ Pl.','laborate!','monete!','audite!','scribite!','este!']
+        ].map(r=>`<tr>${r.map((c,i)=>`<td>${i===0?c:`<span class="stem-part">${c.replace(/(o|m|s|t|mus|tis|nt|i|u|e)!?$/,'')}</span><span class="ending-part">${(c.match(/(o|m|s|t|mus|tis|nt|i|u|e)!?$/)||[''])[0]}</span>`}</td>`).join('')}</tr>`).join('')}</table></div><p><strong>Regeln:</strong> a-Konj. labor-o; i-Konj. audi-u-nt; konsonant. scrib-i-s und scrib-u-nt; Imperativ scrib-e / scrib-i-te.</p><h3>Deklination – Kasus</h3><p><strong>Nominativ:</strong> wer oder was? · <strong>Genitiv:</strong> wessen? · <strong>Dativ:</strong> wem? für wen? wozu? · <strong>Akkusativ:</strong> wen oder was? · <strong>Ablativ:</strong> womit? wodurch? wann?</p><div class="table-scroll"><table class="mini-table"><tr><th>Kasus</th>${Object.keys(DATA.declensions).map(k=>`<th>${k}</th>`).join('')}</tr>${Object.keys(DATA.cases).map(c=>`<tr><td>${c}</td>${Object.values(DATA.declensions).map(d=>`<td>${d.rows[c]}</td>`).join('')}</tr>`).join('')}</table></div><p><strong>Vokativ:</strong> Anrede. In der o-Deklination wird -us zu -e: murus → mure!, aber puer!, templum!.</p>`;
+      }
+      if(tab==='parents')el.innerHTML=`<h3>Für Eltern</h3><p>Tippe lange aufs Logo oder öffne unten „Eltern“. Dort siehst du Fortschritt je Wort, häufigste Fehler und die gesamte Übungszeit.</p><p>🟢 Grün: gemeistert · 🟡 Gelb: in Arbeit · 🔴 Rot: erst in Box 1. Das geht mit Übung in Grün über.</p>`;
+    },
+    term(termName){
+      const definitions={
+        Kasus:'Der Fall eines lateinischen Wortes. Er zeigt seine Rolle im Satz. Beispiel: murus ist Nominativ.',
+        Numerus:'Einzahl oder Mehrzahl. Beispiel: murus = Einzahl, muri = Mehrzahl.',
+        Personalendung:'Die kleine Endung zeigt die Person: -o ich, -mus wir.',
+        Stamm:'Der feste Wortteil am Anfang. Bei scribere ist scrib- der Stamm.',
+        Imperativ:'Die Befehlsform. Beispiel: labora! = arbeite!',
+        Vokativ:'Die Anredeform. Beispiel: mure! = Mauer! In der o-Deklination wird murus zu mure.',
+        Ablativ:'Der Fall für womit, wodurch oder wann. Beispiel: cum puero = mit dem Jungen.',
+        Enter:'Enter prüft deine eingetippte oder gewählte Antwort.',
+        'Bindevokal':'Ein kurzer Laut zwischen Stamm und Endung, zum Beispiel das i in scrib-i-s.'
+      };
+      const pop=document.getElementById('termPop');
+      pop.textContent=definitions[termName]||'Ein Fachwort aus dem Lateinunterricht.';
+      pop.classList.remove('hidden');
+      pop.style.left='12px';pop.style.top='120px';
+    },
+    hideTerm(){document.getElementById('termPop').classList.add('hidden');},
+    startMode(mode,action){
+      if(!HELP.data.modeSeen[mode]){
+        this.showIntro(mode,action);
+      }else action();
+    },
+    showIntro(mode,action){
+      const examples={
+        builder:['Formen-Baukasten','Wähle aus vier Antwortfeldern die passende lateinische Form.','audire, 3. Pers. Pl. → audiunt'],
+        build:['Bilden','Lies Person oder Kasus und tippe die lateinische Form ein.','audire, 3. Pers. Pl. → audiunt'],
+        identify:['Bestimmen','Tippe alle passenden Personen oder Kasus an.','pueris → Dat. Pl. UND Abl. Pl.'],
+        translate:['Übersetzen','Ordne Latein und Deutsch richtig zu.','„ihr hört“ → auditis'],
+        detective:['Kasus-Detektiv','Ordne eine Frage dem richtigen Kasus zu.','womit? wodurch? → Ablativ'],
+        puzzle:['Tabellen-Puzzle','Fülle die Lücken einer ganzen Tabelle aus.','templum: Dat. Sg. → templo'],
+        blitz:['Blitzrunde','Antworte 60 Sekunden lang so schnell wie möglich.','Viele kleine Aufgaben ohne lange Pause']
+      };
+      const [title,what,example]=examples[mode];
+      const overlay=document.getElementById('introOverlay');
+      overlay.classList.remove('hidden');
+      overlay.innerHTML=`<div class="overlay-card"><div class="overlay-head"><h2>${title}</h2><button class="close" data-close="intro" aria-label="Schließen">×</button></div><h3>Was du tun sollst</h3><p>${what}</p><div class="intro-example"><strong>Beispiel:</strong><br>${example}</div><button class="primary" data-start-mode="${mode}">Los geht’s</button></div>`;
+      window.pendingModeAction=action;
+    },
+    home(){
+      this.setHeader();
+      const streak=GAME.storage.streakDays||0, goal=Math.min(GAME.storage.rounds,3);
+      const due=[...ENGINE.cards.values()].filter(c=>c.progress.box<5&&!c.progress.mastered).length;
+      const left=Math.max(0,3-GAME.storage.rounds);
+      const nextText=left>0?`Heute: noch ${left} Runde${left===1?'':'n'} – ${due} Formen warten auf Wiederholung.`:'Tagesziel geschafft! Wiederhole ${due} Formen oder probiere eine Bossrunde.';
+      document.getElementById('main').innerHTML=`<section class="panel">
+        <h1>Bereit für Rom?</h1><p class="subtitle">Kurze Runde – 10 bis 15 Aufgaben</p>
+        <p class="next-note">${nextText}</p>
+        <div class="statrow"><div class="stat">${streak}<small>Tage Serie</small></div><div class="stat">${goal}/3<small>Tagesziel</small></div><div class="stat">${GAME.storage.xp}<small>XP</small></div></div>
+        <div class="home-grid">
+          <button class="mode" data-game="builder">Formen-Baukasten<span>Vier Antwortmöglichkeiten</span></button>
+          <button class="mode" data-game="build">Bilden<span>Form eintippen</span></button>
+          <button class="mode" data-game="identify">Bestimmen<span>Mehrfachauswahl</span></button>
+          <button class="mode" data-game="translate">Übersetzen<span>Deutsche Bedeutung finden</span></button>
+          <button class="mode" data-game="detective">Kasus-Detektiv<span>Fragen zuordnen</span></button>
+          <button class="mode" data-game="puzzle">Tabellen-Puzzle<span>Bossrunde</span></button>
+          <button class="mode" data-game="blitz">Blitzrunde<span>60 Sekunden</span></button>
+        </div></section>`;
+      document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
+        const mode=b.dataset.game;
+        if(mode==='blitz')this.startMode(mode,()=>ENGINE.start('translate',true));
+        else if(mode==='puzzle')this.startMode(mode,()=>this.puzzle());
+        else this.startMode(mode,()=>ENGINE.start(mode));
+      });
+    },
+    stations(){
+      const stations=['a-Deklination','a-Konjugation','o-Deklination','e-Konjugation','i-/konsonant. Konjugation','esse','3. Deklination'];
+      document.getElementById('main').innerHTML=`<section class="panel"><h2>Weg nach Rom</h2>${stations.map((s,i)=>{
+        const cards=[...ENGINE.cards.values()].filter(c=>ENGINE.cardInStation(c,s));
+        const mastered=cards.filter(c=>c.progress.mastered).length,pct=cards.length?Math.round(mastered/cards.length*100):0;
+        const open=ENGINE.stationUnlocked(s);
+        const stationCards=[...ENGINE.cards.values()].filter(c=>ENGINE.cardInStation(c,s));
+        const missing=Math.max(0,Math.ceil(stationCards.length*CONFIG.unlockThreshold)-stationCards.filter(c=>c.progress.box>=3).length);
+        return `<div class="station"><span>${open?'🏛️':'🔒'}</span><div><div class="station-name">${s}</div><div class="station-track"><i style="width:${pct}%"></i></div></div><div class="station-pct">${pct}%</div></div>${open?'':`<div class="locked-note">Noch ${missing} Formen in Box 3 bringen, damit dieses Kapitel aufgeht.</div>`}`;
+      }).join('')}</section>`;
+    },
+    badges(){
+      const all=['Erste fehlerfreie Runde','esse-Expertin','Blitz unter 3 Sek.','Alle Ablative','5 Tage in Folge geübt'];
+      document.getElementById('main').innerHTML=`<section class="panel"><h2>Abzeichen</h2><div class="choices">${all.map(b=>`<div class="answer ${GAME.storage.badges.includes(b)?'correct':''}" style="font-family:inherit">${GAME.storage.badges.includes(b)?'🏅':'🔒'} ${b}</div>`).join('')}</div></section>`;
+    },
+    parents(){
+      document.getElementById('parentModal').classList.remove('hidden');
+      const rows=[...ENGINE.cards.values()].sort((a,b)=>b.progress.errors-a.progress.errors).slice(0,12);
+      document.getElementById('parentContent').innerHTML=`<h2>Eltern-Ansicht</h2><p>Gesamte Übungszeit: <strong>${Math.round(GAME.storage.totalSeconds/60)} min</strong></p>
+        <h3>Häufigste Fehler</h3><ul>${rows.filter(r=>r.progress.errors).map(r=>`<li>${this.escapeHtml(r.word)} – ${this.escapeHtml(r.form)}: ${r.progress.errors} Fehler</li>`).join('')||'<li>Noch keine Fehler.</li>'}</ul>
+        <h3>Fortschritt je Wort/Tabelle</h3><table><tr><th>Bereich</th><th>Grün/gelb/rot</th></tr>${Object.entries(DATA.declensions).concat(Object.entries(DATA.conjugations).map(([k,v])=>[k,v])).map(([name,obj])=>{
+          const cards=[...ENGINE.cards.values()].filter(c=>c.family===name);
+          const red=cards.filter(c=>c.progress.box===1).length,yellow=cards.filter(c=>c.progress.box>=2&&c.progress.box<5).length,green=cards.filter(c=>c.progress.mastered).length;
+          return `<tr><td>${name}</td><td>🟢 ${green} 🟡 ${yellow} 🔴 ${red}</td></tr>`;
+        }).join('')}</table><button class="primary" id="resetProgress">Fortschritt zurücksetzen</button><button class="secondary" id="closeParents" style="width:100%;margin-top:8px">Schließen</button>`;
+      document.getElementById('closeParents').onclick=()=>document.getElementById('parentModal').classList.add('hidden');
+      document.getElementById('resetProgress').onclick=()=>{if(confirm('Wirklich den gesamten Fortschritt zurücksetzen?')){for(const k of Object.keys(GAME.storage))if(k!=='streakDays'){};try{localStorage.removeItem(STORAGE_KEY);}catch(e){}location.reload();}};
+    },
+    renderTask(opts){
+      const main=document.getElementById('main');
+      HELP.tipUsed=false;HELP.tipLevel=0;
+      if(opts.blitz){
+        const remain=opts.remain, card=opts.card;
+        main.innerHTML=`<section class="panel"><div class="taskbar"><span>⚡ Blitz <button class="mode-info" data-info="blitz">i</button></span><span>${remain}s · ${ENGINE.stats.blitzCorrect} richtig</span></div>${this.taskHtml(card||this.randomCard(),'translate')}<div class="tip-controls"><button id="tipButton">Tipp 1</button></div><div id="tipArea"></div></section>`;
+        if(!card)return;
+        clearTimeout(this.blitzTimer); this.blitzTimer=setTimeout(()=>ENGINE.nextTask(true),250);
+        this.startTime=Date.now();
+        return;
+      }
+      const c=opts.card,index=opts.index,total=opts.total;
+      main.innerHTML=`<section class="panel"><div class="taskbar"><span>${this.modeName(ENGINE.mode)} <button class="mode-info" data-info="${ENGINE.mode}">i</button></span><span>${index}/${total}</span></div>${this.taskHtml(c,ENGINE.mode)}<div class="tip-controls"><button id="tipButton">Tipp 1</button></div><div id="tipArea"></div></section>`;
+      this.startTime=Date.now();
+    },
+    modeName(mode){return {builder:'Formen-Baukasten',build:'Bilden',identify:'Bestimmen',translate:'Übersetzen',detective:'Kasus-Detektiv',puzzle:'Tabellen-Puzzle'}[mode]||'Blitzrunde';},
+    showNextTip(){
+      const card=ENGINE.lastCard;
+      const puzzle=window.puzzleState;
+      if(!card&&!puzzle)return;
+      HELP.tipUsed=true;HELP.tipLevel=Math.min(3,HELP.tipLevel+1);
+      const area=document.getElementById('tipArea');if(!area)return;
+      let text='';
+      if(puzzle){
+        const entries=Object.entries(puzzle.answers);
+        if(HELP.tipLevel===1)text=`Suche die Kasus-Fragen in der Tabelle von ${puzzle.obj.word}.`;
+        if(HELP.tipLevel===2)text=`Die Spalte beginnt mit <strong>${entries[0][0]}</strong>: <strong>___</strong>`;
+        if(HELP.tipLevel===3)text=entries.map(([casus,arr])=>`${casus}: ${puzzle.obj.rows[casus]}`).slice(0,5).join(' · ');
+      }else if(HELP.tipLevel===1){
+        text=card.type==='conjugation'?`Gehört zur ${card.family}. Überlege, welche Person hier passt.`:`Gehört zur ${card.family}. Passt dazu die Frage „wer oder was“, „wessen“, „wem“, „wen“ oder „womit“?`;
+      }else if(HELP.tipLevel===2){
+        if(card.type==='conjugation'){
+          const parts=card.parts||[];text=`Aufbau: <span class="stem-part">${parts[0]||card.word}</span> – <span class="bridge-part">${parts.length>2?'Bindevokal: '+parts[1]:''}</span> – <span class="ending-part">___</span>`;
+        }else text=`Suche die Lücke: <strong>${card.family}</strong>, Spalte <strong>${card.casus}</strong>: <strong>___</strong>`;
+      }else{
+        if(card.type==='conjugation'){
+          const family=DATA.conjugations[card.family];const row=family.rows[card.person];
+          text=`Passende Spalte: <strong>${card.person}</strong> → <strong>${row[0]}</strong>`;
+        }else text=`Passende Tabelle: <strong>${card.family}</strong> · <strong>${card.casus}</strong> → <strong>${card.form}</strong>`;
+      }
+      area.innerHTML=`<div class="tip-box"><strong>Tipp ${HELP.tipLevel}</strong><br>${text}</div>`;
+      const button=document.getElementById('tipButton');if(button){if(HELP.tipLevel>=3)button.disabled=true;else button.textContent=`Tipp ${HELP.tipLevel+1}`;}
+    },
+    randomCard(){const p=ENGINE.eligibleCards();return p[Math.floor(Math.random()*p.length)];},
+    taskHtml(c,mode){
+      if(!c)return '';
+      if(mode==='builder')return this.builder(c);
+      if(mode==='build')return this.build(c);
+      if(mode==='identify')return this.identify(c);
+      if(mode==='translate')return this.translate(c);
+      if(mode==='detective')return this.detective(c);
+      return '';
+    },
+    builder(c){
+      const options=[c.form];
+      const candidates=[...ENGINE.cards.values()]
+        .filter(x=>x.type===c.type&&x.family===c.family&&x.key!==c.key)
+        .map(x=>x.form);
+      for(const form of shuffle(candidates)){
+        if(options.length<4&&!options.includes(form))options.push(form);
+      }
+      const otherFamily=[...ENGINE.cards.values()]
+        .filter(x=>x.type===c.type&&x.key!==c.key)
+        .map(x=>x.form);
+      for(const form of shuffle(otherFamily)){
+        if(options.length<4&&!options.includes(form))options.push(form);
+      }
+      shuffle(options);
+      window.builderState={c,correct:c.form,selected:null};
+      const letters=['A','B','C','D'];
+      const prompt=c.type==='conjugation'?`${c.word} · ${c.person}`:`${c.word} · ${c.casus}`;
+      return `<h2 class="task-title">Wähle die richtige Form</h2><div class="prompt">${this.escapeHtml(prompt)}</div>
+        <div class="choices" id="builderChoices">${options.map((form,i)=>`<button class="answer" data-builder-answer="${this.escapeHtml(form)}"><strong>${letters[i]}</strong> &nbsp; ${this.escapeHtml(form)}</button>`).join('')}</div>
+        <button class="primary" id="checkBuilder" type="button">Prüfen</button><div id="feedback"></div>`;
+    },
+    extraTiles(c){const arr=['i','u','e','a','o','s','t','mus','tis','nt','te','mus','o'];return arr.filter(x=>!c.parts.includes(x)).slice(0,3);},
+    partClass(p,c){return c.parts.indexOf(p)>0?'ending':p==='i'||p==='u'||p==='e'?'bridge':'stem';},
+    build(c){
+      const prompt=c.type==='conjugation'?`${c.word} · ${c.person}`:`${c.word} · ${c.casus}`;
+      return `<h2 class="task-title">Schreibe die richtige Form</h2><div class="prompt">${this.escapeHtml(prompt)}</div><input id="typeAnswer" type="text" autocomplete="off" autocapitalize="off" aria-label="Lateinische Form" value=""><button class="primary" id="checkTyped">Prüfen</button><div id="feedback"></div>`;
+    },
+    identify(c){
+      const isConj=c.type==='conjugation';
+      const map=ENGINE.ambiguityMap(), cleanForm=c.form.replace(/\(.*?\)/g,'').trim();
+      let opts,correct;
+      if(isConj){
+        opts=['1. Sg. ich','2. Sg. du','3. Sg. er/sie/es','1. Pl. wir','2. Pl. ihr','3. Pl. sie','Imperativ Sg.','Imperativ Pl.'];
+        const cleanConj=c.form.replace(/[!.\s]/g,'');
+        correct=[...new Set((map.get(cleanConj)||[]).filter(x=>x.type==='conjugation').map(x=>x.person))];
+      }else{
+        opts=['Nom. Sg.','Gen. Sg.','Dat. Sg.','Akk. Sg.','Abl. Sg.','Nom. Pl.','Gen. Pl.','Dat. Pl.','Akk. Pl.','Abl. Pl.'];
+        correct=[...new Set(map.get(cleanForm)||[].filter(x=>x.type==='declension').map(x=>x.casus))];
+      }
+      if(!correct.length)correct=[isConj?c.person:c.casus];
+      window.identifyState={correct,selected:new Set()};
+      const termName=isConj?'Person':'Kasus';
+      return `<h2 class="task-title">Was passt zu dieser Form? <button class="term" data-term="${termName==='Kasus'?'Kasus':'Personalendung'}">${termName}</button></h2><div class="prompt">${this.escapeHtml(c.form)}</div><div class="choices ${isConj?'':' '}" id="identifyChoices">${opts.map(o=>`<button class="answer" data-opt="${o}">${o}</button>`).join('')}</div><button class="primary" id="checkIdentify">Prüfen</button><div id="feedback"></div>`;
+    },
+    translate(c){
+      let prompt,right,options;
+      const german={
+        arbeiten:{'1. Sg. ich':'ich arbeite','2. Sg. du':'du arbeitest','3. Sg. er/sie/es':'er/sie/es arbeitet','1. Pl. wir':'wir arbeiten','2. Pl. ihr':'ihr arbeitet','3. Pl. sie':'sie arbeiten','Imperativ Sg.':'arbeite!','Imperativ Pl.':'arbeitet!'},
+        'mahnen/ermahnen':{'1. Sg. ich':'ich mahne','2. Sg. du':'du mahnst','3. Sg. er/sie/es':'er/sie/es mahnt','1. Pl. wir':'wir mahnen','2. Pl. ihr':'ihr mahnt','3. Pl. sie':'sie mahnen','Imperativ Sg.':'mahne!','Imperativ Pl.':'mahnt!'},
+        hören:{'1. Sg. ich':'ich höre','2. Sg. du':'du hörst','3. Sg. er/sie/es':'er/sie/es hört','1. Pl. wir':'wir hören','2. Pl. ihr':'ihr hört','3. Pl. sie':'sie hören','Imperativ Sg.':'höre!','Imperativ Pl.':'hört!'},
+        schreiben:{'1. Sg. ich':'ich schreibe','2. Sg. du':'du schreibst','3. Sg. er/sie/es':'er/sie/es schreibt','1. Pl. wir':'wir schreiben','2. Pl. ihr':'ihr schreibt','3. Pl. sie':'sie schreiben','Imperativ Sg.':'schreibe!','Imperativ Pl.':'schreibt!'},
+        sein:{'1. Sg. ich':'ich bin','2. Sg. du':'du bist','3. Sg. er/sie/es':'er/sie/es ist','1. Pl. wir':'wir sind','2. Pl. ihr':'ihr seid','3. Pl. sie':'sie sind','Imperativ Sg.':'sei!','Imperativ Pl.':'seid!'}
+      };
+      const germanMeaning=card=>card.type==='conjugation'?german[card.meaning][card.person]:card.meaning;
+      if(c.type==='conjugation'){
+        prompt=c.form;
+      }else{
+        prompt=`${c.form} · ${c.word}`;
+      }
+      right=germanMeaning(c);
+      options=[right];
+      const pool=[...new Set([...ENGINE.cards.values()].map(germanMeaning).filter(Boolean))];
+      for(const choice of shuffle(pool)){
+        if(options.length<4&&!options.includes(choice))options.push(choice);
+      }
+      shuffle(options);window.translateState={right};
+      return `<h2 class="task-title">Was bedeutet diese lateinische Form?</h2><div class="prompt">${this.escapeHtml(prompt)}</div><div class="choices">${options.map(o=>`<button class="answer" data-answer="${this.escapeHtml(o)}">${this.escapeHtml(o)}</button>`).join('')}</div><div id="feedback"></div>`;
+    },
+    detective(c){
+      if(c&&c.type==='declension'&&['murus','puer','templum'].includes(c.word)&&Math.random()<0.25){
+        const vok={murus:'mure!',puer:'puer!',templum:'templum!'};
+        window.detectiveState={right:vok[c.word]};
+        const options=['mure!','puer!','templum!'];
+        return `<h2 class="task-title">Wie lautet der <button class="term" data-term="Vokativ">Vokativ</button>?</h2><div class="prompt">${this.escapeHtml(c.word)}</div><div class="choices">${options.map(o=>`<button class="answer" data-answer="${o}">${o}</button>`).join('')}</div><div id="feedback"></div>`;
+      }
+      const cases=[['Nom.','Nominativ','wer oder was?'],['Gen.','Genitiv','wessen?'],['Dat.','Dativ','wem? für wen? wozu?'],['Akk.','Akkusativ','wen oder was?'],['Abl.','Ablativ','womit? wodurch? wann?'],['Vok.','Vokativ','Anrede']];
+      let prompt,right;
+      if(c&&c.casus){prompt=c.casus.startsWith('Abl.')?'womit? wodurch? wann? (bei Zeitangaben)':DATA.cases[c.casus].split(' – ')[1];right=c.casus.split(' ')[0];}
+      else if(c&&c.person){prompt=c.person==='Imperativ Sg.'?'Anrede: Befehlsform Singular':c.person+' – Welche Person?';right=c.person.startsWith('Imperativ')?'Vok.':c.person.split('.')[0];}
+      else{prompt='womit? wodurch? wann? (bei Zeitangaben)';right='Abl.';}
+      const opts=c&&c.casus?cases:cases.slice(0,5);
+      window.detectiveState={right};
+      return `<h2 class="task-title">Welcher Kasus / welche Form passt?</h2><div class="prompt">${this.escapeHtml(prompt)}</div><div class="choices">${opts.map((x,i)=>`<button class="answer" data-answer="${x[0]}">${x[1]}${x[2]?` – ${x[2]}`:''}</button>`).join('')}</div><div id="feedback"></div>`;
+    },
+    puzzle(){
+      const key=Object.keys(DATA.declensions)[Math.floor(Math.random()*Object.keys(DATA.declensions).length)];
+      const obj=DATA.declensions[key], rows=Object.entries(obj.rows);
+      const blanks=[...rows].sort(()=>Math.random-.5).slice(0,5);
+      window.puzzleState={obj,answers:Object.fromEntries(blanks)};
+      HELP.tipUsed=false;HELP.tipLevel=0;
+      document.getElementById('main').innerHTML=`<section class="panel"><div class="taskbar"><span>Tabellen-Puzzle – Bossrunde <button class="mode-info" data-info="puzzle">i</button></span><span>${key}</span></div>
+        <h2>${obj.word} – ${obj.meaning}</h2><div class="puzzle-grid">${rows.map(([casus,form])=>blanks.some(x=>x[0]===casus)?`<label>${casus}<input type="text" data-puzzle="${casus}" autocomplete="off"></label>`:`<div><strong>${casus}</strong><br>${this.escapeHtml(form)}</div>`).join('')}</div><button class="primary" id="checkPuzzle">Prüfen</button><div class="tip-controls"><button id="tipButton">Tipp 1</button></div><div id="tipArea"></div><div id="feedback"></div></section>`;
+    },
+    feedback(correct,c,extra=''){
+      const el=document.getElementById('feedback');if(!el)return;
+      el.innerHTML=`<div class="feedback ${correct?'':'error'}"><h3>${correct?'Sehr gut!':'So geht es:'}</h3><p>${extra||this.formatAnswer(c)}</p>${!correct?`<p class="rule">${this.ruleFor(c)}</p>`:''}</div>`;
+    },
+    formatAnswer(c){
+      if(!c)return '';
+      if(c.type==='conjugation'){
+        if(c.family==='a-Konj.')return `<span class="stem-part">${c.parts[0]||''}</span><span class="ending-part">${c.parts.slice(1).join('')}</span>`;
+        return c.parts.map((p,i)=>i===0?`<span class="stem-part">${p}</span>`:(i===1&&p&&['i','u','e'].includes(p)?`<span class="bridge-part">${p}</span>`:`<span class="ending-part">${p}</span>`)).join(' ');
+      }
+      return `<strong>${this.escapeHtml(c.form)}</strong> · ${this.escapeHtml(c.meaning)}`;
+    },
+    ruleFor(c){
+      if(!c)return '';
+      if(c.family==='a-Konj.')return RULES.a;
+      if(c.family==='i-Konj.')return RULES.i;
+      if(c.family==='konsonant. Konj.')return RULES.cons;
+      if(c.family==='esse')return RULES.esse;
+      if(c.casus&&c.casus.startsWith('Abl.'))return 'Ablativ – womit? wodurch? wann? (bei Zeitangaben)';
+      if(c.casus&&c.casus.includes('Vokativ'))return 'Vokativ: o-Deklination -us wird -e.';
+      return '';
+    },
+    confetti(){
+      for(let i=0;i<28;i++){const d=document.createElement('i');d.className='confetti';d.style.left=(20+Math.random()*60)+'vw';d.style.top='20vh';d.style.background=['#d6a64f','#c84b55','#4e9b70','#5a83ad'][i%4];d.style.setProperty('--dx',(Math.random()*240-120)+'px');document.body.appendChild(d);setTimeout(()=>d.remove(),950);}
+    },
+    summary(){
+      GAME.finishRound();
+      const weak=[...ENGINE.roundCards].sort((a,b)=>b.progress.errors-a.progress.errors).slice(0,3);
+      document.getElementById('main').innerHTML=`<section class="panel"><h2>Runde geschafft! 🎉</h2><p>${ENGINE.stats.roundCorrect} von ${CONFIG.roundLength} zuerst richtig · ${GAME.storage.xp} XP</p><h3>Diese 3 Formen üben wir gleich nochmal</h3><ol>${weak.map(c=>`<li>${this.escapeHtml(c.form)} – ${this.escapeHtml(c.word)}</li>`).join('')}</ol><button class="primary" id="again">Nochmal üben</button><button class="secondary" id="homeAgain" style="width:100%;margin-top:8px">Zum Start</button></section>`;
+      this.confetti();
+      document.getElementById('again').onclick=()=>ENGINE.start(ENGINE.mode);
+      document.getElementById('homeAgain').onclick=()=>this.home();
+    },
+    blitzSummary(){
+      clearTimeout(this.blitzTimer);
+      ENGINE.stats.blitzActive=false;
+      document.getElementById('main').innerHTML=`<section class="panel"><h2>Blitz-Auswertung ⚡</h2><p><strong>${ENGINE.stats.blitzCorrect}</strong> richtige Antworten in ${CONFIG.blitzSeconds} Sekunden.</p><button class="primary" onclick="UI.home()">Zum Start</button></section>`;
+    }
+  };
+
+  function runSelfTest(){
+    const expected={
+      conjugations:{'a-Konj.':8,'e-Konj.':8,'i-Konj.':8,'konsonant. Konj.':8,'esse':8},
+      declensions:{'o-Dekl. murus':10,'o-Dekl. puer':10,'o-Dekl. templum':10,'a-Dekl. cena':10,'3. Dekl. timor':10,'3. Dekl. libertas':10,'3. Dekl. vox':10}
+    };
+    const errors=[];
+    for(const [family,n] of Object.entries(expected.conjugations)){if(Object.keys(DATA.conjugations[family].rows).length!==n)errors.push(`Konjugation ${family}: ${Object.keys(DATA.conjugations[family].rows).length}/${n}`);}
+    for(const [family,n] of Object.entries(expected.declensions)){if(Object.keys(DATA.declensions[family].rows).length!==n)errors.push(`Deklination ${family}: ${Object.keys(DATA.declensions[family].rows).length}/${n}`);}
+    const amb=ENGINE.ambiguityMap();
+    for(const form of ['cenae','muro','puero','templo','muri','pueri','templum','templa','muris','cenis','timores','libertates','voces','cena','es','audi','mone','labora']){
+      if(!amb.has(form))errors.push(`Mehrdeutigkeitsform fehlt: ${form}`);
+    }
+    return errors.length?{ok:false,errors}:{ok:true,cardCount:ENGINE.cards.size,ambiguityCount:amb.size};
+  }
+
+  function handleAnswer(card,correct,elapsed,feedbackExtra){
+    const usedHint=HELP.tipUsed;
+    ENGINE.answer(card,correct,elapsed,usedHint);
+    UI.feedback(correct,card,feedbackExtra);
+    if(correct){UI.confetti();setTimeout(()=>ENGINE.mode==='blitz'?ENGINE.nextTask(true):ENGINE.nextTask(),850);}else setTimeout(()=>ENGINE.mode==='blitz'?ENGINE.nextTask(true):ENGINE.nextTask(),2600);
+  }
+
+  document.addEventListener('click',ev=>{
+    const q=ev.target.closest('[data-view]');
+    if(q)UI.nav(q.dataset.view);
+    if(ev.target.id==='helpButton')UI.openHelp();
+    if(ev.target.dataset.close==='tour'||ev.target.dataset.close==='help'||ev.target.dataset.close==='intro'){ev.target.closest('.overlay').classList.add('hidden');if(ev.target.dataset.close==='tour')UI.finishTour();}
+    if(ev.target.dataset.helpTab)UI.renderHelpTab(ev.target.dataset.helpTab);
+    if(ev.target.dataset.term)UI.term(ev.target.dataset.term);
+    if(ev.target.dataset.startMode){
+      const mode=ev.target.dataset.startMode;
+      HELP.data.modeSeen[mode]=true;HELP.save();
+      document.getElementById('introOverlay').classList.add('hidden');
+      if(window.pendingModeAction)window.pendingModeAction();
+    }
+    if(ev.target.dataset.info)UI.startMode(ev.target.dataset.info,()=>UI.showIntro(ev.target.dataset.info,()=>{}));
+    if(ev.target.dataset.tour==='next'){UI.tourStep++;UI.showTour();}
+    if(ev.target.dataset.tour==='skip'||ev.target.dataset.tour==='done')UI.finishTour();
+    if(ev.target.id==='tipButton')UI.showNextTip();
+    if(ev.target.id==='checkTyped'){
+      const input=document.getElementById('typeAnswer'),card=ENGINE.lastCard;
+      if(!card)return;
+      const correct=UI.normalize(input.value)===UI.normalize(card.form);
+      handleAnswer(card,correct,Date.now()-UI.startTime);
+    }
+    if(ev.target.dataset.answer!==undefined&&ENGINE.mode!=='detective'){
+      const card=ENGINE.lastCard;if(!card)return;
+      const correct=ev.target.dataset.answer===window.translateState.right;
+      handleAnswer(card,correct,Date.now()-UI.startTime);
+    }
+    if(ev.target.dataset.opt){
+      ev.target.classList.toggle('selected');
+      if(ev.target.classList.contains('selected'))window.identifyState.selected.add(ev.target.dataset.opt);else window.identifyState.selected.delete(ev.target.dataset.opt);
+    }
+    if(ev.target.dataset.builderAnswer){
+      document.querySelectorAll('[data-builder-answer]').forEach(b=>b.classList.remove('selected'));
+      ev.target.classList.add('selected');
+      window.builderState.selected=ev.target.dataset.builderAnswer;
+    }
+    if(ev.target.id==='checkIdentify'){
+      const card=ENGINE.lastCard;if(!card)return;
+      const got=[...window.identifyState.selected],right=window.identifyState.correct;
+      const full=got.length===right.length&&got.every(x=>right.includes(x));
+      const partial=got.some(x=>right.includes(x));
+      handleAnswer(card,full,Date.now()-UI.startTime,partial&&!full?'Diese Form hat mehrere Lösungen! Teilweise richtig: '+right.join(' / '):'');
+    }
+    if(ev.target.dataset.piece){
+      const piece=ev.target.dataset.piece,b=window.builderParts;b.chosen.push(piece);ev.target.classList.add('selected');ev.target.disabled=true;
+      document.getElementById('built').innerHTML=b.chosen.map((p,i)=>`<button type="button" data-remove-piece="${i}" class="${i===0?'stem-part':(['i','u','e'].includes(p)?'bridge-part':'ending-part')}" style="border:0;background:transparent;font:inherit">${UI.escapeHtml(p)}</button>`).join('');
+    }
+    if(ev.target.dataset.removePiece!==undefined){
+      const index=Number(ev.target.dataset.removePiece),b=window.builderParts;
+      const piece=b.chosen[index];b.chosen.splice(index,1);
+      const tile=[...document.querySelectorAll('[data-piece]')].find(t=>t.dataset.piece===piece&&!t.disabled); // selected exact tile cannot be targeted here
+      [...document.querySelectorAll('[data-piece]')].filter(t=>t.dataset.piece===piece).find(t=>t.disabled).disabled=false;
+      document.getElementById('built').innerHTML=b.chosen.map((p,i)=>`<button type="button" data-remove-piece="${i}" class="${i===0?'stem-part':(['i','u','e'].includes(p)?'bridge-part':'ending-part')}" style="border:0;background:transparent;font:inherit">${UI.escapeHtml(p)}</button>`).join('');
+    }
+    if(ev.target.id==='clearBuilder'){
+      const b=window.builderParts;if(b)b.chosen=[];
+      document.querySelectorAll('[data-piece]').forEach(t=>{t.disabled=false;t.classList.remove('selected');});
+      document.getElementById('built').innerHTML='';
+    }
+    if(ev.target.id==='checkBuilder'){
+      const state=window.builderState;if(!state)return;
+      if(!state.selected){
+        const feedback=document.getElementById('feedback');
+        if(feedback)feedback.innerHTML=`<div class="feedback error"><h3>Wähle zuerst A, B, C oder D.</h3></div>`;
+        return;
+      }
+      const correct=UI.normalize(state.selected)===UI.normalize(state.correct);
+      handleAnswer(state.c,correct,Date.now()-UI.startTime);
+    }
+    if(ev.target.dataset.answer!==undefined&&ENGINE.mode==='detective'){
+      const card=ENGINE.lastCard;if(!card)return;
+      const correct=ev.target.dataset.answer===window.detectiveState.right;
+      handleAnswer(card,correct,Date.now()-UI.startTime);
+    }
+    if(ev.target.id==='checkPuzzle'){
+      const state=window.puzzleState,full=Object.entries(state.answers).every(([casus,arr])=>{
+        const input=document.querySelector(`[data-puzzle="${casus}"]`);
+        return input&&UI.normalize(input.value)===UI.normalize(state.obj.rows[casus]);
+      });
+      const card={type:'declension',word:state.obj.word,form:'Tabelle '+state.obj.word,progress:{streak:0,box:1,errors:0,mastered:false}};
+      if(full)handleAnswer(card,true,Date.now()-UI.startTime);else{card.progress.errors++;UI.feedback(false,card,'Mindestens eine Zelle ist noch falsch.');setTimeout(UI.home.bind(UI),2600);}
+    }
+  });
+
+  // Keep the currently displayed card and support Enter and keys 1–4.
+  const originalRender=UI.renderTask.bind(UI);
+  UI.renderTask=function(opts){
+    if(opts.card){ENGINE.lastCard=opts.card;}originalRender(opts);
+  };
+  document.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'||ev.key==='x'||ev.key==='X'){
+      if(!document.getElementById('tourOverlay').classList.contains('hidden'))UI.finishTour();
+      ['tourOverlay','helpOverlay','introOverlay','parentModal','termPop'].forEach(id=>{
+        const el=document.getElementById(id);if(el)el.classList.add('hidden');
+      });
+      UI.hideTerm();
+      return;
+    }
+    if(ev.key==='Enter'){
+      const check=document.querySelector('#checkTyped,#checkBuilder,#checkIdentify,#checkPuzzle');
+      if(check&&!check.disabled)check.click();
+    }
+    if(/^[1-4]$/.test(ev.key)){
+      const buttons=[...document.querySelectorAll('.answer[data-answer],.answer[data-opt],.answer[data-builder-answer]')];
+      const n=Number(ev.key)-1;if(buttons[n])buttons[n].click();
+    }
+  });
+
+  let logoTimer;
+  const logo=document.getElementById('logo');
+  logo.addEventListener('pointerdown',()=>logoTimer=setTimeout(()=>UI.parents(),650));
+  logo.addEventListener('pointerup',()=>clearTimeout(logoTimer));
+  logo.addEventListener('pointerleave',()=>clearTimeout(logoTimer));
+  logo.onclick=()=>UI.home();
+
+  HELP.load();
+  GAME.load();
+  ENGINE.makeCards();
+  UI.home();
+  if(!HELP.data.tourSeen)UI.showTour();
+  window.runSelfTest=runSelfTest;
+  window.DATA=DATA;window.ENGINE=ENGINE;window.GAME=GAME;window.UI=UI;
+  </script>
+</body>
+</html>
