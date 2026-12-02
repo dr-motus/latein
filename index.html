@@ -189,6 +189,7 @@
     roundCards:[],
     errors:new Map(),
     combo:0,
+    lastRoundStartWord:null,
     stats:{round:0,roundCorrect:0,roundStart:0,blitzCorrect:0,blitzStart:0,blitzActive:false,blitzEnded:false},
     makeCards(){
       const cards=[];
@@ -238,6 +239,39 @@
         return this.stationUnlocked(station);
       });
     },
+    pickWeightedCard(cards){
+      const weights=cards.map(c=>[6,5,4,3,2][Math.max(1,Math.min(5,c.progress.box||1))-1]+(c.progress.errors?1:0));
+      const total=weights.reduce((sum,w)=>sum+w,0);
+      let roll=Math.random()*total,index=0;
+      while(index<weights.length-1&&roll>=weights[index]){roll-=weights[index];index++;}
+      return cards[index];
+    },
+    randomCard(pool=this.eligibleCards()){
+      const words=[...new Set(pool.map(c=>c.word))];
+      const word=words[Math.floor(Math.random()*words.length)];
+      return this.pickWeightedCard(pool.filter(c=>c.word===word));
+    },
+    selectRoundCards(pool,count){
+      const available=[...pool],selected=[];
+      let previousWord=this.lastRoundStartWord;
+      while(available.length&&selected.length<count){
+        let words=[...new Set(available.map(c=>c.word))];
+        if(words.length>1&&previousWord)words=words.filter(word=>word!==previousWord);
+        const word=words[Math.floor(Math.random()*words.length)];
+        const group=available.filter(c=>c.word===word);
+        const card=this.pickWeightedCard(group);
+        selected.push(card);
+        available.splice(available.indexOf(card),1);
+        previousWord=word;
+      }
+      while(selected.length<count&&pool.length){
+        const card=this.randomCard(pool);
+        selected.push(card);
+        previousWord=card.word;
+      }
+      this.lastRoundStartWord=selected[0]?.word||this.lastRoundStartWord;
+      return selected;
+    },
     start(mode,blitz=false){
       this.mode=mode; this.queue=[]; this.roundCards=[]; this.combo=0;
       this.stats.roundCorrect=0; this.stats.roundStart=Date.now(); this.stats.blitzStart=Date.now(); this.stats.blitzCorrect=0;
@@ -245,12 +279,7 @@
       this.stats.blitzEnded=false;
       if(blitz){ clearInterval(UI.blitzClock); this.nextTask(true); UI.startBlitzClock(); return; }
       const pool=this.eligibleCards();
-      const due=pool.sort((a,b)=>a.progress.box-b.progress.box||a.progress.lastSeen-b.progress.lastSeen).slice(0, Math.ceil(pool.length*.7));
-      for(let i=0;i<CONFIG.roundLength;i++){
-        let c=due.length?due[i%due.length]:pool[i%pool.length];
-        if(!c) c=[...this.cards.values()][i%this.cards.size];
-        this.roundCards.push(c);
-      }
+      this.roundCards=this.selectRoundCards(pool,CONFIG.roundLength);
       this.queue=[...this.roundCards];
       this.nextTask();
     },
@@ -259,7 +288,7 @@
         if(!this.stats.blitzActive)return;
         const remain=CONFIG.blitzSeconds-Math.floor((Date.now()-this.stats.blitzStart)/1000);
         if(remain<=0){UI.blitzSummary();return;}
-        const pool=this.eligibleCards(); UI.renderTask({blitz:true,remain,card:pool[Math.floor(Math.random()*pool.length)]});
+        const pool=this.eligibleCards(); UI.renderTask({blitz:true,remain,card:this.randomCard(pool)});
         return;
       }
       if(!this.queue.length){UI.summary();return;}
@@ -526,7 +555,7 @@
       area.innerHTML=`<div class="tip-box"><strong>Tipp ${HELP.tipLevel}</strong><br>${text}</div>`;
       const button=document.getElementById('tipButton');if(button){if(HELP.tipLevel>=3)button.disabled=true;else button.textContent=`Tipp ${HELP.tipLevel+1}`;}
     },
-    randomCard(){const p=ENGINE.eligibleCards();return p[Math.floor(Math.random()*p.length)];},
+    randomCard(){return ENGINE.randomCard();},
     taskHtml(c,mode){
       if(!c)return '';
       if(mode==='builder')return this.builder(c);
